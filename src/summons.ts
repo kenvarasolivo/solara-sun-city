@@ -1,11 +1,60 @@
 import * as T from 'three'
-import { V, max, PI, cos, sin, group, shape, rod, halo } from './core'
+import { V, max, PI, cos, sin, group, shape, rod, halo, smooth, mix } from './core'
 import type { Pose } from './hero'
 const gold = '!#ffcb56',
   ivory = '#fff1cc',
   ink = '#242059',
   jade = '!#61fff7',
   amber = '#ffad25'
+const swingMidpoint = (heavy: boolean) => (heavy ? 0.54 : 0.44)
+// The overhead arc reaches the ground after its midpoint.
+export const contactPhase = (heavy: boolean) => swingMidpoint(heavy) + (heavy ? 0.07 : 0)
+
+function swingTrail(root: T.Group, wrist: T.Group) {
+  const geometry = new T.PlaneGeometry(1, 1, 1, 6)
+  const positions = geometry.attributes.position
+  const colors = new T.BufferAttribute(new Float32Array(positions.count * 4), 4)
+  geometry.setAttribute('color', colors)
+  const trail = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      side: T.DoubleSide,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  trail.frustumCulled = false
+  root.add(trail)
+  const transform = new T.Matrix4(),
+    point = V()
+  const times = new Float64Array(7)
+  let samples = 0
+  return (t: number, active: boolean) => {
+    trail.visible = active
+    if (!active) {
+      samples = 0
+      return
+    }
+    if (samples && t === times[0]) return
+    wrist.updateWorldMatrix(true, false)
+    transform.copy(root.matrixWorld).invert().multiply(wrist.matrixWorld)
+    times.copyWithin(1, 0)
+    times[0] = t
+    positions.array.copyWithin(6, 0)
+    point.set(0.54, 0.96, -11.76).applyMatrix4(transform).toArray(positions.array, 0)
+    point.set(2.75, 4.86, -21.46).applyMatrix4(transform).toArray(positions.array, 3)
+    samples = Math.min(samples + 1, times.length)
+    for (let i = 0; i < samples; i++) {
+      const fade = max(0, 1 - (t - times[i]) / 0.095) * (1 - i / 6)
+      colors.setXYZW(2 * i, 0.1, 0.65, 1, 0.04 * fade)
+      colors.setXYZW(2 * i + 1, 0.3, 1, 1, 0.64 * fade)
+    }
+    geometry.setDrawRange(0, (samples - 1) * 6)
+    positions.needsUpdate = colors.needsUpdate = true
+  }
+}
 export function sovereign(parent: T.Object3D) {
   const root = group(parent),
     body = group(root, 0, 11),
@@ -44,7 +93,11 @@ export function sovereign(parent: T.Object3D) {
     shape(chest, 'ring', gold, 0, 1.86, z * 3.35, 2.5)
     shape(chest, 'ring', jade, 0, 1.86, z * 3.38, 1.84)
   }
-  let arms: T.Group[] = [],
+  const wrist = new T.Group()
+  const trail = swingTrail(root, wrist)
+  const bladeAngle = new T.Euler(0, 0, 0, 'YXZ')
+  const bladeRotation = new T.Quaternion()
+  const arms: T.Group[] = [],
     legs: T.Group[] = []
   for (let s of [-1, 1]) {
     shape(head, 'shard', jade, s * 0.87, 1.34, -2.61, 0.98, 0.28, 0.3).rotation.z = s * 0.28
@@ -94,11 +147,13 @@ export function sovereign(parent: T.Object3D) {
     shape(shin, 'stone', ink, 0, -4.47, -1, 2.2, 1.73, 3.6)
     shape(elbow, 'stone', aura, 0, -5, 0, 2.18, 2.4, 2.1)
     if (s === 1) {
-      rod(elbow, V(0, -5, 4), V(0, -5, -5), 0.44, gold)
+      elbow.add(wrist)
+      wrist.position.y = -5
+      rod(wrist, V(0, 0, 4), V(0, 0, -5), 0.44, gold)
       for (let i = 0; i < 9; i++) {
-        let p = (a: number) => V(0.034 * a * a, -5 + 0.06 * a * a, -4 - a * 1.94)
-        rod(elbow, p(i), p(i + 1), 1.22 - i * 0.112, jade)
-        rod(elbow, p(i).add(V(0, -0.96, 0)), p(i + 1).add(V(0, -0.96, 0)), 0.22, gold)
+        let p = (a: number) => V(0.034 * a * a, 0.06 * a * a, -4 - a * 1.94)
+        rod(wrist, p(i), p(i + 1), 1.22 - i * 0.112, jade)
+        rod(wrist, p(i).add(V(0, -0.96, 0)), p(i + 1).add(V(0, -0.96, 0)), 0.22, gold)
       }
     } else shape(elbow, 'ring', jade, 0, -4, -1, 4.32)
   }
@@ -114,22 +169,62 @@ export function sovereign(parent: T.Object3D) {
   return {
     root,
     chest,
-    animate(t: number, p: Pose) {
-      let v = p.move || 0,
-        h = sin(PI * (p.attack || 0))
-      chest.rotation.y = -h * 1.68 + 0.21 * sin(t * 4) * v
-      body.position.y = 11 + sin(t * 3) * 0.31 + Math.abs(sin(t * 4)) * 0.84 * v
+    animate(t: number, p: Pose, heavy: boolean) {
+      const v = p.move || 0
+      const phase = 1 - (p.attack || 0)
+      const contact = swingMidpoint(heavy)
+      const wind = smooth(phase / (contact - 0.13))
+      const drive = smooth((phase - contact + 0.15) / 0.3)
+      const weight = wind * (1 - smooth((phase - contact - 0.13) / (0.87 - contact)))
+      const side = (p.combo || 0) % 2 ? -1 : 1
+      const sweep = side * (drive * 2 - 1)
+      const brace = weight * drive
+      const stride = sin(t * 4) * v
+      chest.rotation.y = mix(
+        0.21 * stride,
+        heavy ? mix(-0.4, 0.66, drive) : 0.18 + sweep * 0.85,
+        weight,
+      )
+      chest.rotation.x = weight * (heavy ? mix(-0.32, 0.6, drive) : mix(-0.1, 0.24, drive))
+      head.rotation.y = -chest.rotation.y * 0.65
+      head.rotation.x = -chest.rotation.x * 0.6
+      body.position.y =
+        11 +
+        (sin(t * 3) * 0.31 + Math.abs(stride) * 0.84) * (1 - weight) -
+        brace * (heavy ? 1.35 : 0.55)
       wheel.rotation.z = t * 0.34
       shield.visible = !!p.block
       arms.forEach((g, i) => {
         let s = i * 2 - 1,
-          k = s * sin(t * 4) * v
-        g.rotation.x = p.block ? 1.2 : -k * 0.56 + (i ? h * 1.38 : 0)
-        g.rotation.z = s * (0.25 + h * 0.65)
-        g.children[0].rotation.x = 0.42
-        legs[i].rotation.x = p.air ? (i ? 0.87 : -0.32) : k * 0.72
-        legs[i].children[0].rotation.x = -Math.max(0, k) * 0.81
+          k = s * stride
+        const shoulder = i
+          ? heavy
+            ? mix(2.4, -0.26, drive)
+            : 0.62 - 0.28 * sweep
+          : 0.48 - 0.84 * drive
+        g.rotation.x = mix(p.block ? 1.2 : -k * 0.56, shoulder, weight)
+        g.rotation.z = s * (0.25 + weight * (i ? 0.12 : 0.39))
+        g.children[0].rotation.x = mix(0.42, i ? mix(1.16, 0.17, drive) : 0.94, weight)
+        legs[i].rotation.x = p.air ? (i ? 0.87 : -0.32) : k * 0.72 + brace * (i ? 0.12 : 0.44)
+        legs[i].children[0].rotation.x = -Math.max(0, k) * 0.81 - brace * 0.52
       })
+      // Express the arc in torso-neutral space so the wrist compensates for elbow motion.
+      const swordArm = arms[1]
+      const pitch = heavy
+        ? mix(0.94, -0.76, smooth((phase - contact + 0.21) / 0.28))
+        : -0.39 - sweep * 0.24
+      const yaw = heavy ? mix(-0.88, 0.84, drive) : 0.48 - side * 0.19 + sweep * 1.35
+      bladeAngle.set(pitch, yaw, heavy ? 0 : side * 1.1)
+      bladeRotation.setFromEuler(bladeAngle)
+      wrist.quaternion
+        .copy(chest.quaternion)
+        .multiply(swordArm.quaternion)
+        .multiply(swordArm.children[0].quaternion)
+        .invert()
+        .multiply(bladeRotation)
+      bladeRotation.copy(wrist.quaternion)
+      wrist.quaternion.identity().slerp(bladeRotation, weight)
+      trail(t, phase > contact - 0.16 && phase < contact + 0.19)
     },
   }
 }

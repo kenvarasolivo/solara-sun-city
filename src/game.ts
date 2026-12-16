@@ -24,7 +24,7 @@ import { ground, height, near, intersect, R, radius, ray, spawn, river } from '.
 import { route, barrier } from './city'
 import { breakRelics } from './camps'
 import { hero } from './hero'
-import { sovereign, amaru } from './summons'
+import { sovereign, amaru, contactPhase } from './summons'
 import { beam, burst, ring, shadow, seal, vortex, red, yellow, cyan, updateFX } from './effects'
 import { tone, sound } from './audio'
 import {
@@ -97,6 +97,7 @@ const s = state,
 let foot = 0,
   chain = 0,
   swing = 0.31,
+  heavySwing = false,
   lastR = 0,
   follow = 5.8,
   cameraHeight = 0,
@@ -124,6 +125,7 @@ export function form(next: number) {
   if (s.form === next) next = 0
   if (next && !use(next === 1 ? 'Q' : 'E', next === 1 ? 18 : 8, 0.6)) return
   s.form = next
+  s.attack = chain = 0
   s.formTime = 0
   s.charge = s.power = s.slam = s.dash = 0
   if (next) {
@@ -138,6 +140,7 @@ export function reset(x = spawn.x, y = spawn.y, z = spawn.z) {
   player.rotation.y = 0
   player.visible = true
   v.setScalar(0)
+  chain = 0
   dismiss()
   keys.clear()
   Object.assign(view, { yaw: 0, pitch: 0.36, zoom: 1, snap: true, photo: false })
@@ -205,8 +208,9 @@ function area(center: T.Vector3, r: number, n: number, lift = 0) {
 function attack(heavy = false) {
   if (s.attack > 0.08 || s.charge) return
   s.combo = heavy ? 4 : chain > 0 ? (s.combo + 1) % 5 : 0
-  chain = 0.79
-  swing = s.form === 1 ? 0.71 : heavy ? 0.57 : 0.33
+  heavySwing = heavy
+  swing = s.form === 1 ? (heavy ? 0.94 : 0.71) : heavy ? 0.57 : 0.33
+  chain = s.form === 1 ? swing + 0.32 : 0.79
   s.attack = swing
   const scale = size(),
     target = s.lock || closest(p, scale * 4.8)
@@ -214,7 +218,12 @@ function attack(heavy = false) {
     const dir = target.p.clone().sub(p)
     player.rotation.y = atan2(-dir.x, -dir.z)
   }
-  const dir = facing()
+  if (s.form === 1) return
+  meleeImpact(heavy)
+}
+function meleeImpact(heavy: boolean) {
+  const dir = facing(),
+    scale = size()
   if (s.form === 2 && heavy) {
     burst(p, 15, cyan, 16)
     area(p, 16, 128, 12)
@@ -223,7 +232,9 @@ function attack(heavy = false) {
   const o = p.clone().addScaledVector(dir, scale * 1.44),
     n = s.form === 1 ? 161 : s.form === 2 ? 84 : 22
   area(o, scale * (heavy ? 2.54 : 1.94), n * (heavy ? 2 : 1), heavy ? 14 : s.combo === 4 ? 8 : 0)
-  ring(o.clone().add(V(0, scale, 0)), scale * 1.61, s.form ? cyan : yellow, 0.23)
+  const overhead = s.form === 1 && heavy
+  ring(o.clone().add(V(0, overhead ? 0.5 : scale, 0)), scale * 1.61, s.form ? cyan : yellow, 0.23)
+  if (overhead) burst(o, 7, cyan, 14)
   tone(233, 54, 0.22, 0.21, 'triangle')
 }
 function strike() {
@@ -524,7 +535,7 @@ export function pose(t: number, pace = 0) {
   human.root.visible = s.dash <= 0
   if (large) {
     giant.root.scale.setScalar(max(0.01, u))
-    giant.animate(t, mode)
+    giant.animate(t, mode, heavySwing)
   }
   if (riding) {
     mount.root.scale.setScalar(max(0.01, u))
@@ -557,6 +568,7 @@ export function tick(dt: number, renderPose: boolean) {
     if ((s.death -= dt) <= 0) reset()
     return
   }
+  const previousAttack = s.attack
   for (let k of [
     'attack',
     'dodge',
@@ -586,8 +598,14 @@ export function tick(dt: number, renderPose: boolean) {
     s.stacks++
     s.regen = 0
   }
-  const pace = movement(dt),
-    fight = brains(dt, p, damage, renderPose)
+  const pace = movement(dt)
+  const contact = swing * (1 - contactPhase(heavySwing))
+  if (s.form === 1 && previousAttack > contact && s.attack <= contact) {
+    meleeImpact(heavySwing)
+    // Keep the contact pose on screen even when hitstop interrupts a substep.
+    if (!renderPose && s.hitstop > 0) pose(time.value, pace)
+  }
+  const fight = brains(dt, p, damage, renderPose)
   updateFX(dt)
   if (renderPose) pose(time.value, pace)
   sound(dt, radius(p) > R, fight, pace, s.charge ? s.power + 0.01 : 0, p.y, river(p.x, p.z))
