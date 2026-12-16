@@ -1,0 +1,31 @@
+{
+  "name": "solara-sun-city",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node tests/play.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "gallery": "node tests/gallery.mjs",
+    "smoke": "node tests/production.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "description": "SOLARA, Village of the Sun - a third-person fantasy sandbox",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/outfit": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "private": true
+}

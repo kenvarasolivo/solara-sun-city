@@ -1,0 +1,341 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  overflow: hidden;
+  color: #fff4d7;
+  font:
+    16px Outfit,
+    sans-serif;
+  user-select: none;
+}
+#world,
+#menu,
+#modal,
+#hud,
+#damage {
+  position: fixed;
+  inset: 0;
+}
+#menu {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(4, 17, 29, 0.95),
+      rgba(7, 22, 34, 0.81) 24%,
+      rgba(9, 24, 33, 0.52) 38%,
+      transparent 62%
+    ),
+    linear-gradient(0deg, #07141e70, transparent 23%);
+}
+main {
+  position: absolute;
+  left: 25%;
+  top: 48.6%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  font-size: min(1vw, 1.82vh);
+  width: 46em;
+}
+.sigil svg {
+  width: 16em;
+  color: #ffda8b;
+  filter: drop-shadow(0 0 12px #fb97045c);
+}
+h1,
+h2,
+h3 {
+  font-family: Cinzel, serif;
+  font-weight: 500;
+  margin: 0;
+  text-shadow: 0 3px 24px #30180666;
+}
+h1 {
+  font-size: 7.6em;
+  line-height: 1.04;
+  letter-spacing: 0.065em;
+  padding-left: 0.065em;
+  color: #fff4d4;
+}
+h2 {
+  font-size: 1.59em;
+  text-transform: uppercase;
+  letter-spacing: 0.26em;
+  color: #ffd88c;
+  padding-left: 0.26em;
+}
+p {
+  font:
+    italic 500 1.65em 'Cormorant Garamond',
+    serif;
+  color: #fff2d6;
+  margin: 1.08em 0 2.45em;
+}
+nav {
+  width: 21.5em;
+  margin: auto;
+  display: grid;
+  gap: 0.92em;
+}
+button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  border: none;
+  font: inherit;
+  transition: 0.18s;
+}
+nav button,
+article > button {
+  font-size: 1.33em;
+  letter-spacing: 0.048em;
+  height: 3.26em;
+  background: linear-gradient(90deg, transparent, #0b2037ad 18%, #0b2037ad 82%, transparent);
+  font-family: Cinzel, serif;
+  font-weight: 600;
+}
+nav button:before,
+nav button:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  top: 0;
+  background: linear-gradient(90deg, transparent, #dab77da1 32%, #dab77da1 68%, transparent);
+}
+nav button:after {
+  top: auto;
+  bottom: 0;
+}
+button svg {
+  width: 1.24em;
+  color: #ffd48b;
+}
+button:hover,
+button:focus-visible {
+  color: #ffd27c;
+  filter: brightness(1.25);
+  transform: scale(1.04);
+}
+button.primary {
+  color: #30221a;
+  background: linear-gradient(105deg, #d89439, #ffe39a 47%, #efb958);
+  clip-path: polygon(0 50%, 6% 0, 94% 0, 100% 50%, 94% 100%, 6% 100%);
+  height: 3.55em;
+}
+button.primary svg {
+  color: inherit;
+}
+button.primary:before,
+button.primary:after {
+  inset: 4px 7%;
+  height: auto;
+  background: none;
+  border-block: 1px solid #8e591982;
+}
+button.primary:after {
+  inset: 6px;
+  clip-path: inherit;
+  background: linear-gradient(90deg, #80400066, transparent 9%, transparent 91%, #80400066);
+  border: none;
+}
+footer {
+  position: absolute;
+  bottom: 4%;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  justify-content: space-between;
+}
+footer button {
+  border: 1px solid #ffe1a966;
+  border-radius: 50%;
+  width: 43px;
+  height: 43px;
+  background: #0a1c2d66;
+}
+footer svg {
+  color: #ffeac4;
+  width: 21px;
+}
+[hidden] {
+  display: none !important;
+}
+#modal {
+  background: #061223a8;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(9px);
+}
+article {
+  background: #0b1c2cf5;
+  border: 1px solid #cfab69a8;
+  box-shadow: 0 20px 70px #0005;
+  padding: 28px 42px;
+  max-height: 92vh;
+  overflow: auto;
+  min-width: min(470px, 94vw);
+  max-width: 94vw;
+}
+h3 {
+  text-align: center;
+  font-size: 32px;
+  margin-bottom: 24px;
+  color: #ffda87;
+}
+article nav {
+  font-size: 13px;
+}
+article > button {
+  margin: 18px auto 0;
+  color: #ffe0a2;
+  font-size: 16px;
+}
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid #ffe09f24;
+}
+input {
+  margin-left: auto;
+  accent-color: #ffcb6b;
+  cursor: pointer;
+}
+output {
+  color: #ffcb6b;
+  min-width: 36px;
+  font-size: 14px;
+}
+em {
+  color: #ffcb6b;
+  font-style: normal;
+}
+.keys {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 40px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(8, 1fr);
+}
+@media (max-width: 900px) {
+  .keys {
+    display: block;
+  }
+}
+#hud,
+#damage {
+  pointer-events: none;
+  text-shadow: 0 2px 6px #000;
+}
+section {
+  position: absolute;
+  left: 3%;
+  top: 5%;
+  width: 222px;
+}
+strong {
+  font: 600 19px Cinzel;
+  letter-spacing: 0.05em;
+}
+.bar {
+  height: 6px;
+  background: #0d1832bd;
+  margin-top: 8px;
+  transform: skewX(-25deg);
+  box-shadow: 0 1px 5px #0005;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: #ffcb67;
+}
+.bar #sol {
+  background: #58ffe0;
+}
+#status {
+  margin-top: 7px;
+  font-size: 14px;
+}
+#map {
+  position: absolute;
+  top: 4%;
+  right: 3%;
+  width: 124px;
+  border-radius: 50%;
+  border: 1px solid #ffdc92;
+  box-shadow: 0 3px 14px #0005;
+}
+#skills,
+#hint,
+#guide {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 5%;
+  display: flex;
+  gap: 14px;
+}
+#skills div {
+  display: grid;
+  position: relative;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #fddd99;
+  background: #0b1735c9;
+  width: 44px;
+  height: 44px;
+  color: #ffdf92;
+}
+#skills svg {
+  width: 55%;
+}
+b {
+  position: absolute;
+  bottom: -12px;
+  background: #152034;
+  color: ivory;
+  padding: 1px 5px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+#hint,
+#guide {
+  bottom: 15%;
+  white-space: nowrap;
+}
+#guide {
+  bottom: auto;
+  top: 5%;
+  padding: 10px 18px;
+  font-size: 14px;
+  background: #0c1e34be;
+}
+#reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 23px;
+}
+#enemy span {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: 12px;
+  background: #0a152bcc;
+  padding: 3px 8px;
+  white-space: nowrap;
+  border-bottom: 3px solid #f76d46;
+}
+#damage {
+  background: radial-gradient(transparent 45%, #da240773);
+  opacity: 0;
+}
