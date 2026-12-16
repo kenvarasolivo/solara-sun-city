@@ -34,7 +34,7 @@ export const controls = [
   ['LMB · RMB', 'Combo · Heavy strike'],
   ['F · MMB', 'Guard / parry · Lock on'],
   ['Hold 1', 'Solar Vortex'],
-  ['2', 'Echo Legion'],
+  ['2', 'Summon / dismiss clones'],
   ['3 · 4', 'Thunderstep · Skyfall Palm'],
   ['Hold 5', 'Sunlance'],
   ['Q · E', 'Sovereign · Amaru'],

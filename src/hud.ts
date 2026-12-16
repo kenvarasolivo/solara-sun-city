@@ -49,7 +49,7 @@ export function hud() {
       : s.form === 2
         ? 'Amaru · Mounted'
         : echoes.length
-          ? 'Echo Legion · ' + echoes.filter((c) => c.hp > 0).length
+          ? 'Echo Legion · ' + echoes.filter((c) => c.hp > 0).length + ' [2] Dismiss'
           : ''
   get('damage').style.opacity = String(s.damage)
   get('hint').textContent =
@@ -78,7 +78,7 @@ export function hud() {
   get('reticle').hidden = !(s.charge || s.lock)
   for (const i of '12345QE') {
     const el = get('a' + i),
-      cd = s.cool[i] || 0
+      cd = i === '2' && echoes.length ? 0 : s.cool[i] || 0
     el.style.opacity = !settings.free && cd > 0 ? '.48' : '1'
     el.querySelector('b')!.textContent =
       cd && !settings.free ? cd.toFixed(1) : i === '3' ? '3 ×' + s.stacks : i

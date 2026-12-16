@@ -220,7 +220,7 @@ function simulate(dt: number) {
   } else if (view.photo) photo(dt)
   else {
     let steps = Math.ceil(dt * 72)
-    for (let i = 0; i < steps; i++) tick(dt / steps)
+    for (let i = 0; i < steps; i++) tick(dt / steps, i === steps - 1)
     followCamera(dt)
     guide -= dt
     get('guide').hidden = guide <= 0

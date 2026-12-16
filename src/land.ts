@@ -129,12 +129,24 @@ export function intersect(x: number, y: number, z: number, r = 0.1, deck = false
     if ((deck || !b.deck) && b.y < y && b.top > y && (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + r) ** 2)
       return b
 }
-export function ray(start: T.Vector3, dir: T.Vector3, dist: number, step = 0.8) {
-  for (let d = step; d <= dist; d += step) {
-    let x = start.x + dir.x * d,
+export function ray(start: T.Vector3, dir: T.Vector3, dist: number, step = 0.8, refine = false) {
+  function blocked(d: number) {
+    const x = start.x + dir.x * d,
       z = start.z + dir.z * d,
       y = start.y + dir.y * d
-    if (y < height(x, z) || intersect(x, y, z, 0.1, true)) return d - step
+    return y < height(x, z) || intersect(x, y, z, 0.1, true)
+  }
+  for (let low = 0; low < dist; low += step) {
+    let high = min(dist, low + step)
+    if (!refine && low + step > dist) break
+    if (!blocked(high)) continue
+    if (!refine) return low
+    for (let i = 0; i < 5; i++) {
+      const mid = (low + high) * 0.5
+      if (blocked(mid)) high = mid
+      else low = mid
+    }
+    return low
   }
   return dist
 }
@@ -164,9 +176,32 @@ function terrain(x: number, z: number, width: number, n: number, far = false) {
   if (!far) tiles.set(x / 120 + z / 1200, { n, w: width, pos })
   g.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
   g.computeVertexNormals()
-  let mesh = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
-  mesh.receiveShadow = !far
-  scene.add(mesh)
+  // Share the height grid but let the renderer skip terrain outside the view.
+  const material = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })
+  const span = far ? n : n > 200 ? n / 6 : n / 2
+  const point = V()
+  for (let row = 0; row < n; row += span) {
+    for (let col = 0; col < n; col += span) {
+      const patch = new T.BufferGeometry()
+      for (const name in g.attributes) patch.setAttribute(name, g.attributes[name])
+      const indices = []
+      const bounds = new T.Box3()
+      for (let j = row; j <= row + span; j++) {
+        for (let i = col; i <= col + span; i++) {
+          const index = j * (n + 1) + i
+          bounds.expandByPoint(point.fromBufferAttribute(pos, index))
+          if (j === row + span || i === col + span) continue
+          const below = index + n + 1
+          indices.push(index, below, index + 1, below, below + 1, index + 1)
+        }
+      }
+      patch.setIndex(indices)
+      patch.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
+      const mesh = new T.Mesh(patch, material)
+      mesh.receiveShadow = !far
+      scene.add(mesh)
+    }
+  }
 }
 const glsl = `
 uniform float t;

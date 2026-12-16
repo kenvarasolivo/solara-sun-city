@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { C, tau, PI, sin, cos, max, rnd, shape, group } from './core'
 const gold = '#f5b64a',
   ink = '#17193d',
@@ -42,6 +43,44 @@ export type Pose = {
   flip?: number
   slide?: boolean
   dive?: boolean
+}
+// Each joint moves independently. Share its rigid, tinted geometry across the legion.
+const heroMaterial = new T.MeshLambertMaterial({ vertexColors: true })
+const echoParts = new Map<string, T.BufferGeometry>()
+const echoMaterial = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.79 })
+function batchJoint(joint: T.Group, echo: boolean, path = 'root') {
+  const parts: T.Mesh[] = []
+  joint.children.forEach((child, i) => {
+    if (child instanceof T.Group) batchJoint(child, echo, path + '/' + i)
+    else if (child instanceof T.Mesh) {
+      if (!echo && !(child.material instanceof T.MeshLambertMaterial)) return
+      if (child.geometry instanceof T.PlaneGeometry) {
+        if (!echo) return
+        const tint = child.material.color.clone().lerp(C('#22eaff'), 0.43)
+        // The scarf vertices are animated.
+        child.material = new T.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.79 })
+      } else parts.push(child)
+    }
+  })
+  if (!parts.length) return
+  let geometry = echo ? echoParts.get(path) : undefined
+  if (!geometry) {
+    geometry = mergeGeometries(
+      parts.map((part) => {
+        part.updateMatrix()
+        const g = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()
+        g.applyMatrix4(part.matrix)
+        const tint = (part.material as T.MeshBasicMaterial).color.clone()
+        if (echo) tint.lerp(C('#22eaff'), 0.43)
+        const colors = new Float32Array(g.attributes.position.count * 3)
+        for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i)
+        return g.setAttribute('color', new T.BufferAttribute(colors, 3))
+      }),
+    )
+    if (echo) echoParts.set(path, geometry)
+  }
+  joint.remove(...parts)
+  joint.add(new T.Mesh(geometry, echo ? echoMaterial : heroMaterial))
 }
 export function hero(parent: T.Object3D, echo = false) {
   const root = group(parent),
@@ -125,6 +164,7 @@ export function hero(parent: T.Object3D, echo = false) {
     flap.rotation.z = s * 0.21
     const wing = group(chest, s * 0.24, 0.44, 0.183)
     wings.push(wing)
+    if (echo) continue
     for (let i = 0; i < 9; i++) {
       let m = shape(
         wing,
@@ -146,15 +186,7 @@ export function hero(parent: T.Object3D, echo = false) {
       m.rotation.z = 0.24 * s
     }
   }
-  if (echo)
-    root.traverse((o) => {
-      if (o instanceof T.Mesh)
-        o.material = new T.MeshBasicMaterial({
-          color: o.material.color.clone().lerp(C('#22eaff'), 0.43),
-          transparent: true,
-          opacity: 0.79,
-        })
-    })
+  batchJoint(root, echo)
   function animate(t: number, p: Pose) {
     let v = p.move || 0,
       a = sin(t * (p.climb ? 12 : 10)),

@@ -97,6 +97,47 @@ try {
     keys.add('KeyD')
     step(0.22)
     check('water run', s.grounded && p.y === 0)
+    reset()
+    game.followCamera(1 / 60)
+    const startDistance = game.camera.position.distanceTo(p)
+    view.zoom = 0.55
+    view.yaw += 0.3
+    game.followCamera(1 / 60)
+    const zoomDistance = game.camera.position.distanceTo(p)
+    check(
+      'immediate camera turn and gradual zoom',
+      Math.abs(game.camera.rotation.y + view.yaw) < 1e-6 &&
+        zoomDistance < startDistance &&
+        zoomDistance > startDistance * 0.85,
+    )
+    reset()
+    press('Digit2')
+    const clone = echoes[0].rig.root
+    keys.add('KeyW')
+    step(0.5)
+    let smoothFollow = true
+    for (let i = 0; i < 20; i++) {
+      const z = clone.position.z
+      step(1 / 60)
+      const delta = z - clone.position.z
+      smoothFollow &&= delta > 0.06 && delta < 0.2
+    }
+    check('continuous clone follow', smoothFollow)
+    keys.clear()
+    step(1)
+    check(
+      'clones settle on uneven ground',
+      echoes.every((c) => c.pace < 0.01),
+    )
+    press('KeyE')
+    const beforeDismiss = s.sol
+    press('Digit2')
+    check(
+      'dismiss during cooldown keeps mount and energy',
+      !echoes.length && !clone.visible && s.cool['2'] > 0 && s.sol === beforeDismiss && s.form === 2,
+    )
+    press('Digit2')
+    check('dismiss preserves summon cooldown', !echoes.length)
     place(0, -630)
     press('Digit2')
     step(0.3)

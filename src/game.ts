@@ -27,7 +27,18 @@ import { hero } from './hero'
 import { sovereign, amaru } from './summons'
 import { beam, burst, ring, shadow, seal, vortex, red, yellow, cyan, updateFX } from './effects'
 import { tone, sound } from './audio'
-import { active, closest, clearView, brains, alive, hurt, summon, dismiss, type Enemy } from './life'
+import {
+  active,
+  closest,
+  clearView,
+  brains,
+  alive,
+  hurt,
+  summon,
+  echoes,
+  dismiss,
+  type Enemy,
+} from './life'
 export const player = group(scene),
   p = player.position,
   human = hero(player),
@@ -87,7 +98,10 @@ let foot = 0,
   chain = 0,
   swing = 0.31,
   lastR = 0,
-  follow = 5.8
+  follow = 5.8,
+  cameraHeight = 0,
+  cameraLift = 0,
+  cameraZoom = 5.8
 export const direction = () =>
   forward()
     .multiplyScalar(+down('KeyW') - +down('KeyS'))
@@ -285,7 +299,8 @@ export function press(k: string) {
     dashDir.copy(direction().length() ? direction() : forward())
     s.flip = 0.47
   }
-  if (k === 'Digit2' && use('2', 17, 2)) {
+  if (k === 'Digit2' && echoes.length) dismiss()
+  else if (k === 'Digit2' && use('2', 17, 2)) {
     summon(p)
     tone(367, 910, 0.52)
   }
@@ -532,7 +547,7 @@ export function pose(t: number, pace = 0) {
   shade.scale.set(3.82 * size(), 2.73 * size(), 1)
   shade.visible = p.y - shade.position.y < 4
 }
-export function tick(dt: number) {
+export function tick(dt: number, renderPose: boolean) {
   if (s.hitstop > 0) {
     s.hitstop -= dt
     return
@@ -572,9 +587,9 @@ export function tick(dt: number) {
     s.regen = 0
   }
   const pace = movement(dt),
-    fight = brains(dt, p, damage)
+    fight = brains(dt, p, damage, renderPose)
   updateFX(dt)
-  pose(time.value, pace)
+  if (renderPose) pose(time.value, pace)
   sound(dt, radius(p) > R, fight, pace, s.charge ? s.power + 0.01 : 0, p.y, river(p.x, p.z))
   if (!Number.isFinite(p.lengthSq()) || p.y < -12) reset()
 }
@@ -587,28 +602,38 @@ export function photo(dt: number) {
 }
 export function followCamera(dt: number) {
   const formScale = s.form ? smooth(s.formTime / 0.74) : 0
-  const aim = p.clone().add(V(0, mix(1.38, s.form === 1 ? 13 : 8, formScale), 0))
-  const dir = forward().multiplyScalar(-cos(view.pitch)).setY(sin(view.pitch))
+  const targetHeight = p.y + mix(1.38, s.form === 1 ? 13 : 8, formScale)
+  const damp = (from: number, to: number, rate: number) =>
+    view.snap ? to : mix(from, to, 1 - Math.exp(-dt * rate))
+  cameraHeight = s.grounded
+    ? clamp(damp(cameraHeight, targetHeight, 20), targetHeight - 0.45, targetHeight + 0.45)
+    : targetHeight
+  const aim = V(p.x, cameraHeight, p.z)
   const speed = clamp(hypot(v.x, v.z) / 24)
-  let zoom = (s.form === 1 ? 42 : s.form === 2 ? 34 : 5.74) * (1 + 0.22 * speed) * view.zoom
-  const limit = ray(aim, dir, zoom, 0.32)
-  if (view.snap || follow > limit) follow = limit
-  else follow = mix(follow, limit, 1 - Math.exp(-dt * 7))
-  camera.position
-    .copy(aim)
-    .addScaledVector(dir, max(0.32, follow))
-    .addScaledVector(right(), min(0.46, follow * 0.09))
-  if (s.form && follow < zoom * 0.52) {
-    const up = V(0, 1, 0)
-    camera.position
-      .copy(aim)
-      .addScaledVector(up, ray(aim, up, zoom * 0.85, 0.6))
-      .addScaledVector(dir, follow * 0.56)
-    camera.lookAt(aim)
-  } else camera.rotation.set(-view.pitch, -view.yaw, 0, 'YXZ')
-  camera.position.y = max(camera.position.y, height(camera.position.x, camera.position.z) + 0.33)
+  const distance = mix(5.74, s.form === 1 ? 42 : 34, formScale)
+  cameraZoom = damp(cameraZoom, distance * (1 + 0.22 * speed) * view.zoom, 12)
+  const boom = (pitch: number) =>
+    forward()
+      .multiplyScalar(-cos(pitch))
+      .setY(sin(pitch))
+      .addScaledVector(right(), min(0.09, 0.46 / cameraZoom))
+      .normalize()
+  let dir = boom(view.pitch)
+  let limit = ray(aim, dir, cameraZoom, 0.22, true)
+  // Ease toward a steeper angle in tight spaces without switching camera modes.
+  const lift = formScale * smooth((0.72 - limit / cameraZoom) / 0.42) * max(0, 1.24 - view.pitch)
+  cameraLift = damp(cameraLift, lift, 9)
+  const pitch = min(1.52, view.pitch + cameraLift)
+  if (cameraLift > 0.001) {
+    dir = boom(pitch)
+    limit = ray(aim, dir, cameraZoom, 0.22, true)
+  }
+  follow = min(limit, damp(follow, limit, 10))
+  camera.position.copy(aim).addScaledVector(dir, max(0.08, follow))
+  camera.rotation.set(-pitch, -view.yaw, 0, 'YXZ')
+  camera.position.y = max(camera.position.y, height(camera.position.x, camera.position.z) + 0.18)
   if (settings.shake && s.shake > 0) camera.position.x += rnd(-0.17, 0.17) * s.shake
-  camera.fov = mix(camera.fov, 56 + speed * 8, view.snap ? 1 : min(1, dt * 6))
+  camera.fov = damp(camera.fov, 56 + speed * 8, 6)
   camera.updateProjectionMatrix()
   view.snap = false
 }

@@ -23,7 +23,7 @@ Hold Space for a second and release, then hold G. Aim between the towers and use
 | Left, right, middle mouse | Chain light attacks, heavy strike, toggle lock-on |
 | F | Block, tap just before impact to parry, or roar while mounted |
 | 1 | Hold and release Solar Vortex |
-| 2 | Summon Echo Legion |
+| 2 | Summon Echo Legion or press again to dismiss only the clones |
 | 3 | Thunderstep in the movement direction |
 | 4 | Skyfall Palm, including from the air |
 | 5 | Hold and release Sunlance |

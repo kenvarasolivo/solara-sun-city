@@ -214,7 +214,7 @@ export function put(
   const g = typeof k === 'string' ? geo[k] : k
   const light = typeof c === 'string' && c[0] === '!',
     material = light ? bright : kind === 'plant' ? leaves : plain
-  const size = kind === 'detail' ? 145 : 420,
+  const size = kind === 'detail' ? 145 : distant.has(g) && kind !== 'plant' ? 180 : 420,
     X = floor(x / size),
     Z = floor(z / size)
   const key = [g.id, material.uuid, X, Z, kind].join('/')
@@ -255,6 +255,13 @@ export function line(a: T.Vector3, b: T.Vector3, w: number, c: string, k: Shape 
     new T.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize()),
   )
 }
+const distant = new Map<T.BufferGeometry, T.BufferGeometry>([
+  [geo.post, new T.CylinderGeometry(1, 1, 1, 5)],
+  [geo.round, new T.CylinderGeometry(1, 1, 1, 12)],
+  [geo.orb, new T.SphereGeometry(1, 7, 5)],
+  [geo.bush, geo.leaf],
+  [geo.stone, geo.leaf],
+])
 export function bake() {
   for (const b of batches.values()) {
     const mesh = new T.InstancedMesh(b.geo, b.material, b.items.length / 16)
@@ -272,6 +279,12 @@ export function bake() {
 export function cull() {
   for (const { mesh, b } of sectors) {
     const d = hypot(camera.position.x - b.x, camera.position.z - b.z)
+    const low = distant.get(b.geo)
+    if (low) {
+      const cutoff = b.kind === 'plant' ? 420 : 170 + settings.quality * 36
+      if (d > cutoff + 30) mesh.geometry = low
+      else if (d < cutoff) mesh.geometry = b.geo
+    }
     mesh.visible =
       d <
       (b.kind === 'detail'

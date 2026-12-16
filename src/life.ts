@@ -210,11 +210,18 @@ export function hurt(e: Enemy, n: number, dir: T.Vector3, lift = 0) {
     tone(123, 31, 0.46, 0.21, 'triangle')
   }
 }
-export const echoes: { rig: ReturnType<typeof hero>; cd: number; hp: number; dodge: number }[] = []
+export const echoes: {
+  rig: ReturnType<typeof hero>
+  cd: number
+  hp: number
+  dodge: number
+  pace: number
+}[] = []
 const reserve: ReturnType<typeof hero>[] = []
 export function dismiss() {
   for (let { rig } of echoes) {
     rig.root.visible = false
+    rig.root.removeFromParent()
     reserve.push(rig)
   }
   echoes.length = 0
@@ -224,12 +231,19 @@ export function summon(p: T.Vector3) {
   for (let i = 0; i < settings.clones; i++) {
     const rig = reserve.pop() || hero(scene, true)
     rig.root.visible = true
+    if (!rig.root.parent) scene.add(rig.root)
+    rig.root.rotation.y = 0
     rig.root.position.copy(p).add(route((i * tau) / settings.clones, 2.9))
-    echoes.push({ rig, cd: 0, hp: 72, dodge: 0 })
+    echoes.push({ rig, cd: 0, hp: 72, dodge: 0, pace: 0 })
     burst(rig.root.position, 2.8)
   }
 }
-export function brains(dt: number, p: T.Vector3, hit: (n: number, e?: Enemy) => void) {
+export function brains(
+  dt: number,
+  p: T.Vector3,
+  hit: (n: number, e?: Enemy) => void,
+  renderPose: boolean,
+) {
   active.length = 0
   let danger = false
   for (let i = 0; i < foes.length; i++) {
@@ -317,7 +331,7 @@ export function brains(dt: number, p: T.Vector3, hit: (n: number, e?: Enemy) => 
       e.v.y = 0
     }
     rig.root.position.copy(e.p)
-    rig.animate(walk, min(1, e.wind * 2), e.stun)
+    if (renderPose) rig.animate(walk, min(1, e.wind * 2), e.stun)
   }
   for (let i = bolts.length - 1; i >= 0; i--) {
     const b = bolts[i],
@@ -354,16 +368,29 @@ export function brains(dt: number, p: T.Vector3, hit: (n: number, e?: Enemy) => 
     c.cd -= dt
     c.dodge -= dt
     if (e && e.wind > 0 && e.wind < 0.24 && c.dodge < -2) c.dodge = 0.32
-    if (d > 0.15) root.rotation.y = atan2(-v.x, -v.z)
-    let run = d > (e ? 1.6 + e.scale : 0.5)
-    if (c.dodge > 0) q.addScaledVector(v.normalize(), -dt * 12)
-    else if (run) q.addScaledVector(v.normalize(), min(d, dt * (e ? 14 : 23)))
-    else if (e && c.cd <= 0) {
+    const reach = e ? 1.6 + e.scale : 0
+    const travel =
+      c.dodge > 0
+        ? -12 * dt
+        : e
+          ? min(14 * dt, max(0, d - reach + 0.03))
+          : min(42 * dt, d * (1 - Math.exp(-14 * dt)))
+    if (d > 0.001) q.addScaledVector(v, travel / d)
+    const horizontal = hypot(v.x, v.z)
+    if (horizontal > 0.04) {
+      const turn = atan2(-v.x, -v.z) - root.rotation.y
+      root.rotation.y += atan2(sin(turn), Math.cos(turn)) * (1 - Math.exp(-18 * dt))
+    }
+    if (e && d <= reach && c.dodge <= 0 && c.cd <= 0) {
       hurt(e, 17, v)
       c.cd = 0.63
     }
     q.y = max(q.y, ground(q.x, q.z, q.y, 1))
-    c.rig.animate(time.value + i, { move: run ? 0.84 : 0, attack: clamp(c.cd / 0.54), combo: i % 5 })
+    const stride = d > 0.001 ? (abs(travel) * horizontal) / d : 0
+    c.pace += (min(0.84, stride / (dt * 10)) - c.pace) * (1 - Math.exp(-16 * dt))
+    if (renderPose)
+      c.rig.animate(time.value + i, { move: c.pace, attack: clamp(c.cd / 0.54), combo: i % 5 })
   })
+  if (echoes.length && echoes.every((c) => c.hp <= 0)) dismiss()
   return danger
 }
